@@ -79,5 +79,9 @@ npm start
 - [ ] Abrir Favoritos sem internet; conferir detalhes e alternativa para fotos.
 - [ ] Capturar as telas exigidas pela atividade e entregar os arquivos.
 
-Nenhuma publicação no GitHub é necessária ou foi realizada nesta atualização.
+Ao enviar ao GitHub, mantenha `.env` e sua chave fora do histórico.
 Veja `VERIFICACOES.md` para os resultados e limites das verificações executadas.
+
+## Autor
+
+Andreza Lira
