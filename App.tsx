@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, FlatList, Image, Linking, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Button, Chip, IconButton, MD3LightTheme, PaperProvider, Searchbar, SegmentedButtons, Surface, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, Dialog, IconButton, Portal, TextInput, MD3LightTheme, PaperProvider, Searchbar, SegmentedButtons, Surface, Text } from 'react-native-paper';
+import type { Favorite } from './src/favorites-api';
 import { useFavorites } from './src/useFavorites';
 import { Ionicons } from '@expo/vector-icons';
 import { Breed, breedImage, fetchBreeds } from './src/api';
@@ -33,23 +34,72 @@ function Gatalogo() {
   const [selected, setSelected] = useState<Breed | null>(null);
   const [tab, setTab] = useState('catalog');
   const saved = useFavorites();
-  const isFavorite = (breed: Breed) => saved.favorites.some(b => b.id === breed.id);
+  const [editor, setEditor] = useState<{ breed: Breed; record?: Favorite } | null>(null);
+  const [deleting, setDeleting] = useState<Favorite | null>(null);
+  const [nickname, setNickname] = useState('');
+  const [notes, setNotes] = useState('');
+  const [formError, setFormError] = useState('');
+  const recordFor = (breed: Breed) => saved.records.find(r => r.breedId === breed.id);
+  const isFavorite = (breed: Breed) => !!recordFor(breed);
+  const openEditor = (breed: Breed, record?: Favorite) => {
+    setNickname(record?.nickname ?? breed.name);
+    setNotes(record?.notes ?? '');
+    setFormError('');
+    setEditor({ breed, record });
+  };
+  const favoriteAction = (breed: Breed) => {
+    setFormError('');
+    const record = recordFor(breed);
+    if (record) setDeleting(record); else openEditor(breed);
+  };
   const favoriteButton = (breed: Breed) => <IconButton
     icon={isFavorite(breed) ? 'heart' : 'heart-outline'} iconColor={palette.accent}
-    accessibilityLabel={`${isFavorite(breed) ? 'Remover' : 'Adicionar'} ${breed.name} ${isFavorite(breed) ? 'dos' : 'aos'} favoritos`}
-    disabled={!saved.ready || saved.busy} onPress={() => void saved.toggle(breed)} />;
+    accessibilityLabel={`${isFavorite(breed) ? 'Excluir' : 'Cadastrar'} favorito ${breed.name}`}
+    disabled={!saved.ready || saved.busy || saved.loading} onPress={() => favoriteAction(breed)} />;
   const storageNotice = saved.error ? <Surface style={{ padding: 14, margin: 12 }} accessibilityLiveRegion="polite">
-    <Text>{saved.error}</Text>{!saved.ready && <Button onPress={() => void saved.reload()}>Tentar ler favoritos novamente</Button>}
+    <Text>{saved.error}</Text><Button disabled={saved.busy || saved.loading} onPress={() => void saved.reload()}>Atualizar favoritos</Button>
   </Surface> : null;
+  const saveForm = async () => {
+    if (!editor || !nickname.trim() || nickname.trim().length > 60 || notes.length > 1000) return;
+    setFormError('');
+    const ok = editor.record
+      ? await saved.update(editor.record.id, { nickname: nickname.trim(), notes })
+      : await saved.create(editor.breed.id, { nickname: nickname.trim(), notes });
+    if (ok) setEditor(null);
+    else setFormError('Não foi possível salvar. Feche este formulário e atualize a lista para conferir o estado no servidor antes de tentar novamente.');
+  };
+  const dialogs = <Portal>
+    <Dialog visible={!!editor} dismissable={!saved.busy} onDismiss={() => { if (!saved.busy) setEditor(null); }}>
+      <Dialog.Title>{editor?.record ? 'Editar favorito' : 'Cadastrar favorito'}</Dialog.Title>
+      <Dialog.ScrollArea style={{ maxHeight: 330 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingVertical: 12, gap: 12 }}>
+        <Text>Raça: {editor?.breed.name}</Text>
+        <TextInput mode="outlined" label="Apelido *" accessibilityLabel="Apelido do favorito" value={nickname} onChangeText={setNickname} maxLength={60} disabled={saved.busy}/>
+        <TextInput mode="outlined" label="Observações" accessibilityLabel="Observações do favorito" value={notes} onChangeText={setNotes} maxLength={1000} multiline numberOfLines={3} disabled={saved.busy}/>
+        <Text>{notes.length}/1000 caracteres</Text>
+        {!!formError && <Text accessibilityLiveRegion="polite" style={{ color: theme.colors.error }}>{formError}</Text>}
+      </ScrollView></Dialog.ScrollArea>
+      <Dialog.Actions><Button disabled={saved.busy} onPress={() => setEditor(null)}>Cancelar</Button><Button loading={saved.busy} disabled={saved.busy || !saved.ready || !nickname.trim()} onPress={() => void saveForm()}>Salvar</Button></Dialog.Actions>
+    </Dialog>
+    <Dialog visible={!!deleting} dismissable={!saved.busy} onDismiss={() => { if (!saved.busy) setDeleting(null); }}>
+      <Dialog.Title>Excluir favorito?</Dialog.Title>
+      <Dialog.Content><Text>Excluir {deleting?.nickname} dos favoritos salvos? Você poderá cadastrar a raça novamente.</Text>{!!formError && <Text style={{ color: theme.colors.error }}>{formError}</Text>}</Dialog.Content>
+      <Dialog.Actions><Button disabled={saved.busy} onPress={() => { setDeleting(null); setFormError(''); }}>Cancelar</Button><Button loading={saved.busy} disabled={saved.busy || !saved.ready} onPress={() => void (async () => {
+        if (!deleting) return;
+        if (await saved.remove(deleting.id)) { setDeleting(null); setFormError(''); }
+        else setFormError('Não foi possível excluir. Feche e atualize a lista antes de tentar novamente.');
+      })()}>Excluir</Button></Dialog.Actions>
+    </Dialog>
+  </Portal>;
 
   useEffect(() => {
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editor || deleting) { if (!saved.busy) { setEditor(null); setDeleting(null); } return true; }
       if (selected) { setSelected(null); return true; }
       if (tab === 'favorites') { setTab('catalog'); return true; }
       return false;
     });
     return () => back.remove();
-  }, [selected, tab]);
+  }, [selected, tab, editor, deleting, saved.busy]);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true); else setLoading(true);
@@ -66,13 +116,19 @@ function Gatalogo() {
 
   if (selected) return (
     <SafeAreaView style={styles.safe}>
+      {dialogs}
       <StatusBar barStyle="dark-content" />
       {storageNotice}
       <ScrollView contentContainerStyle={{ paddingBottom: 36 }}>
         <View style={styles.detailTop}><IconButton icon="arrow-left" accessibilityLabel="Voltar à lista" onPress={() => setSelected(null)}/><Text style={styles.detailTopText}>Conheça a raça</Text>{favoriteButton(selected)}</View>
         <Photo breed={selected} style={styles.heroPhoto}/>
         <View style={styles.detailBody}>
-          <Text style={styles.detailTitle}>{selected.name}</Text><Button mode="contained-tonal" icon={isFavorite(selected) ? "heart" : "heart-outline"} disabled={!saved.ready || saved.busy} loading={saved.busy} onPress={() => void saved.toggle(selected)}>{isFavorite(selected) ? "Remover dos favoritos" : "Adicionar aos favoritos"}</Button>
+          <Text style={styles.detailTitle}>{selected.name}</Text><Button mode="contained-tonal" icon={isFavorite(selected) ? "heart" : "heart-outline"} disabled={!saved.ready || saved.busy || saved.loading} loading={saved.busy} onPress={() => favoriteAction(selected)}>{isFavorite(selected) ? "Excluir favorito" : "Cadastrar favorito"}</Button>
+          {recordFor(selected) && <Surface style={{ marginTop: 16, padding: 14, borderRadius: 12 }}>
+            <Text variant="titleMedium">{recordFor(selected)?.nickname}</Text>
+            <Text style={{ marginVertical: 8 }}>{recordFor(selected)?.notes || 'Sem observações.'}</Text>
+            <Button icon="pencil" disabled={!saved.ready || saved.busy || saved.loading} onPress={() => openEditor(selected, recordFor(selected))}>Editar favorito</Button>
+          </Surface>}
           <View style={styles.originPill}><Ionicons name="location-outline" size={15} color={palette.accent}/><Text style={styles.originText}>{selected.origin || 'Origem desconhecida'}</Text></View>
           <Text style={styles.sectionTitle}>Sobre a raça</Text><Text style={styles.paragraph}>{selected.description || 'Descrição indisponível.'}</Text>
           <Text style={styles.sectionTitle}>Temperamento</Text><Text style={styles.paragraph}>{selected.temperament || 'Não informado'}</Text>
@@ -87,6 +143,7 @@ function Gatalogo() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      {dialogs}
       {storageNotice}
       <SegmentedButtons style={{ marginHorizontal: 18, marginTop: 8 }} value={tab} onValueChange={value => { setTab(value); setQuery(''); setOrigin('Todos'); }} buttons={[{ value: 'catalog', label: 'Catálogo', icon: 'paw' }, { value: 'favorites', label: 'Favoritos', icon: 'heart' }]} />
       <StatusBar barStyle="dark-content" />
@@ -96,7 +153,7 @@ function Gatalogo() {
         numColumns={2}
         columnWrapperStyle={styles.columns}
         contentContainerStyle={styles.list}
-        refreshControl={tab === 'catalog' ? <RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={palette.accent}/> : undefined}
+        refreshControl={<RefreshControl refreshing={tab === 'catalog' ? refreshing : saved.loading} onRefresh={() => void (tab === 'catalog' ? load(true) : saved.reload())} tintColor={palette.accent}/>}
         ListHeaderComponent={<>
           <View style={styles.header}><View><Text style={styles.eyebrow}>SEU UNIVERSO FELINO</Text><Text style={styles.brand}>Gatálogo <Text style={{ color: palette.accent }}>♥</Text></Text></View><View style={styles.paw}><Text style={{ fontSize: 27 }}>🐱</Text></View></View>
           <View style={styles.banner}><View style={{ flex: 1 }}><Text style={styles.bannerTitle}>Apaixone-se por cada gatinho!</Text><Text style={styles.bannerText}>Descubra raças, histórias e curiosidades.</Text></View><Text style={{ fontSize: 65 }}>🐈</Text></View>
@@ -104,12 +161,12 @@ function Gatalogo() {
           <Text style={styles.filterTitle}>Filtrar por origem</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 24 }} contentContainerStyle={{ gap: 8 }}>{origins.map(o => <Chip key={o} selected={origin === o} onPress={() => setOrigin(o)} style={{ backgroundColor: origin === o ? palette.pink : palette.white }} textStyle={{ color: palette.ink }}>{o}</Chip>)}</ScrollView>
           <View style={styles.results}><Text style={styles.resultsTitle}>{tab === 'favorites' ? 'Suas raças favoritas' : 'Explore as raças'}</Text><Text style={styles.count}>{filtered.length} raças</Text></View>
-          {(tab === 'catalog' ? loading : !saved.ready && !saved.error) && <View style={styles.center}><ActivityIndicator size="large" color={palette.accent}/><Text style={styles.help}>Carregando gatinhos...</Text></View>}
+          {(tab === 'catalog' ? loading : saved.loading) && <View style={styles.center}><ActivityIndicator size="large" color={palette.accent}/><Text style={styles.help}>Carregando gatinhos...</Text></View>}
           {tab === 'catalog' && !!error && <View style={styles.center}><Text style={styles.help}>{error}</Text><Button mode="contained" onPress={() => void load()}>Tentar novamente</Button></View>}
-          {(tab === 'favorites' ? saved.ready : !loading && !error) && filtered.length === 0 && <View style={styles.center}><Text style={{ fontSize: 35 }}>🐾</Text><Text style={styles.help}>{tab === 'favorites' && !saved.favorites.length ? 'Você ainda não tem favoritos. Toque no coração de uma raça no catálogo.' : 'Nenhuma raça encontrada para estes filtros.'}</Text></View>}
+          {(tab === 'favorites' ? !saved.loading : !loading && !error) && filtered.length === 0 && <View style={styles.center}><Text style={{ fontSize: 35 }}>🐾</Text><Text style={styles.help}>{tab === 'favorites' && !saved.favorites.length ? 'Nenhum favorito disponível. Cadastre uma raça pelo coração no catálogo.' : 'Nenhuma raça encontrada para estes filtros.'}</Text></View>}
         </>}
-        renderItem={({ item }) => <Surface elevation={0} style={styles.card}><Pressable accessibilityRole="button" accessibilityLabel={`Ver detalhes de ${item.name}`} onPress={() => setSelected(item)}><Photo breed={item} style={styles.cardPhoto}/><View style={styles.cardContent}><Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text><Text style={styles.cardOrigin} numberOfLines={1}>📍 {item.origin || 'Desconhecida'}</Text><View style={styles.cardFooter}><Text style={styles.cardMore}>Ver detalhes</Text><Ionicons name="arrow-forward" size={16} color={palette.accent}/></View></View></Pressable><View style={{ alignItems: 'flex-end' }}>{favoriteButton(item)}</View></Surface>}
-        ListFooterComponent={<Text style={styles.footer}>Feito com ♥ e TheCatAPI</Text>}
+        renderItem={({ item }) => <Surface elevation={0} style={styles.card}><Pressable accessibilityRole="button" accessibilityLabel={`Ver detalhes de ${item.name}`} onPress={() => setSelected(item)}><Photo breed={item} style={styles.cardPhoto}/><View style={styles.cardContent}><Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text><Text style={styles.cardOrigin} numberOfLines={1}>📍 {item.origin || 'Desconhecida'}</Text><View style={styles.cardFooter}><Text style={styles.cardMore}>Ver detalhes</Text><Ionicons name="arrow-forward" size={16} color={palette.accent}/></View></View></Pressable>{tab === 'favorites' && <View style={{ paddingHorizontal: 12 }}><Text variant="titleSmall">{recordFor(item)?.nickname}</Text><Text numberOfLines={2}>{recordFor(item)?.notes || 'Sem observações.'}</Text><Button icon="pencil" compact disabled={!saved.ready || saved.busy || saved.loading} onPress={() => openEditor(item, recordFor(item))}>Editar</Button></View>}<View style={{ alignItems: 'flex-end' }}>{favoriteButton(item)}</View></Surface>}
+        ListFooterComponent={<Text style={styles.footer}>Feito com ♥, TheCatAPI e MongoDB</Text>}
       />
     </SafeAreaView>
   );

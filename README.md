@@ -1,86 +1,98 @@
-# Gatálogo
+# Gatálogo — Frontend fullstack
 
-Aplicativo React Native + Expo que consulta a TheCatAPI e apresenta raças, fotos,
-descrições, temperamento, origem, expectativa de vida e características.
-Mantém a paleta rosa/creme e os filtros do projeto original.
+Aplicativo React Native + Expo SDK 58 + TypeScript + React Native Paper.
+Backend separado: [andrezal1ra/gatalogo-backend](https://github.com/andrezal1ra/gatalogo-backend).
 
-## Testar no Windows
+## Como rodar no Windows
 
-1. Extraia o ZIP inteiro e entre em `gatalogo-main`.
-2. Tenha Node.js 22.13+, 24.3+ ou 26+ e Expo Go compatível com SDK 58.
-3. Abra `CONFIGURAR-CHAVE.bat`, cole sua chave após `EXPO_PUBLIC_CAT_API_KEY=` e salve.
-4. Abra `INICIAR-GATALOGo.bat`. A primeira instalação exige internet.
-5. Escaneie o QR Code no Expo Go, com celular e computador na mesma rede.
+1. Inicie o backend seguindo o README dele. Ele precisa continuar aberto.
+2. Use Node.js 22.13+, 24.3+ ou 26+ e Expo Go compatível com SDK 58.
+3. Abra `CONFIGURAR-BACKEND.bat` e configure o endereço exibido pelo backend:
 
-Se a rede bloquear a conexão, use `INICIAR-TUNEL.bat`. O Expo pode solicitar a
-instalação do suporte a túnel. Se aparecer incompatibilidade de SDK no Expo Go,
-use uma versão compatível com SDK 58 ou uma development build; não altere versões
-isoladas no package.json. Não é necessário publicar no GitHub para testar.
+   ```env
+   EXPO_PUBLIC_API_URL=http://192.168.1.10:3000
+   ```
 
-## Requisitos implementados
+   Troque o IP de exemplo pelo IP do seu computador. Não coloque `/api` no final.
+4. Abra `INICIAR-GATALOGo.bat` e escaneie o QR Code no Expo Go.
+5. Mantenha o celular e o computador na mesma rede Wi-Fi.
 
-- React Native e Expo SDK 58, com versões compatíveis e package-lock atualizado.
-- API externa: `src/api.ts`, autenticação por cabeçalho `x-api-key`, timeout e
-  mensagens específicas para chave recusada, limite de consultas e falhas de rede.
-- Pesquisa por nome, origem ou temperamento; filtro por país; atualização ao puxar.
-- React Native Paper: Provider, tema, textos, pesquisa, filtros, botões,
-  seleção de telas, superfícies e indicadores.
-- AsyncStorage: favoritos locais persistentes, com dados suficientes para detalhes.
-- Catálogo → detalhes → voltar; Favoritos → detalhes → voltar. A seleção de telas
-  usa estado React e controles Paper. O botão físico Voltar do Android fecha os
-  detalhes, depois retorna dos favoritos ao catálogo. A atividade não exige uma
-  biblioteca específica de navegação; React Navigation não é dependência.
-- Adicionar/remover nos cartões e nos detalhes. A gravação é confirmada antes de
-  atualizar a interface. Ações ficam bloqueadas durante leitura/gravação.
-- Falha de leitura não sobrescreve dados antigos. Falha de gravação mantém a
-  seleção anterior e informa como tentar novamente.
+No celular, `localhost` aponta para o próprio celular, não para o computador.
+Para testar a conexão, abra `http://IP_DO_COMPUTADOR:3000/health` no navegador do
+celular. Se não abrir, confira se o backend está ativo, o IP está correto e a rede
+permite a conexão. O túnel do Expo (`INICIAR-TUNEL.bat`) expõe o servidor do Expo,
+mas não expõe automaticamente a API: o endereço do backend ainda precisa estar acessível.
+Se mudar o `.env`, reinicie o Expo com o cache limpo (o atalho já faz isso).
 
-Favoritos ficam no dispositivo, não em uma conta. Reinstalar o aplicativo ou limpar
-seus dados pode apagá-los. Detalhes salvos abrem sem consultar a API; fotos remotas
-podem depender de internet e exibem um gatinho como alternativa em caso de falha.
-As descrições continuam no idioma fornecido pela TheCatAPI.
-
-## Versões e instalação reproduzível
-
-O ZIP original declarava Expo 58, mas continha um lockfile antigo com SDK 54.
-A cópia extraída no computador tinha Expo 58.1.0 instalado. Esta edição mantém
-SDK 58 e alinha React Native, safe-area, fontes e AsyncStorage à tabela
-`bundledNativeModules.json` do Expo instalado, regenerando o lockfile.
-Os atalhos usam `npm ci` e não executam `expo install --fix` automaticamente.
-
-## Chave
-
-O ZIP contém apenas a variável vazia. `.env` e variações estão no `.gitignore`;
-`.env.example` é o modelo compartilhável. Não cole a chave no código, nos testes,
-em prints ou no GitHub. AsyncStorage guarda somente dados das raças.
-Variáveis `EXPO_PUBLIC_*` entram no aplicativo e não são segredo de produção.
-Para distribuição pública com credencial privada, a autenticação deve passar por
-um backend. A configuração atual é para desenvolvimento e avaliação local.
-
-## Comandos opcionais
+## Pelo terminal
 
 ```sh
 npm ci
-npm run typecheck
-npm test
-npx expo install --check
-npx expo-doctor
+```
+
+Copie `.env.example` para `.env` e ajuste `EXPO_PUBLIC_API_URL`. Em seguida:
+
+```sh
 npm start
 ```
 
-## Checklist final no celular
+Para navegador no próprio computador, use `EXPO_PUBLIC_API_URL=http://localhost:3000`
+e `npm run web`. No emulador Android padrão, use `http://10.0.2.2:3000`.
 
-- [ ] Configurar a própria chave localmente.
-- [ ] Conferir fotos, pesquisa, filtros, descrições e detalhes.
-- [ ] Favoritar pelo cartão e pelos detalhes; conferir a tela Favoritos.
-- [ ] Fechar e reabrir: favoritos devem continuar salvos.
-- [ ] Remover um favorito e reiniciar: ele deve continuar removido.
-- [ ] Conferir Voltar nos detalhes e no Android.
-- [ ] Abrir Favoritos sem internet; conferir detalhes e alternativa para fotos.
-- [ ] Capturar as telas exigidas pela atividade e entregar os arquivos.
+## CRUD completo pelo aplicativo
 
-Ao enviar ao GitHub, mantenha `.env` e sua chave fora do histórico.
-Veja `VERIFICACOES.md` para os resultados e limites das verificações executadas.
+| Requisito | Como usar | Requisição ao backend |
+| --- | --- | --- |
+| Cadastrar | Toque no coração de uma raça, preencha apelido/observações e Salvar | `POST /api/favorites` |
+| Listar | Abra a tela Favoritos; puxe para atualizar | `GET /api/favorites` |
+| Editar | Toque em Editar no cartão ou nos detalhes, altere e Salvar | `PUT /api/favorites/:id` |
+| Excluir | Toque no coração preenchido e confirme Excluir | `DELETE /api/favorites/:id` |
+
+Os registros ficam no **MongoDB do backend** e permanecem após reiniciar o app e
+o backend. O formulário exige apelido (1–60 caracteres), com observações opcionais
+de até 1000 caracteres. A raça permanece a mesma na edição.
+
+Fotos, filtros por origem, busca por nome/origem/temperamento, descrições, detalhes
+e a paleta rosa/creme foram preservados. Navegação entre catálogo, detalhes e favoritos
+usa estado React e controles Paper, incluindo tratamento do Voltar no Android.
+
+## Arquitetura
+
+`Aplicativo Expo → API Express → MongoDB`
+
+`API Express → TheCatAPI` para consultar as raças e autenticar a integração externa.
+O frontend não recebe nem guarda a chave TheCatAPI. Ela fica apenas no `.env` do backend.
+
+- `src/http.ts`: URL configurável, timeout e mensagens de erro.
+- `src/api.ts`: catálogo consultado no backend e URLs de imagens.
+- `src/favorites-api.ts`: contrato REST do CRUD.
+- `src/useFavorites.ts`: estado da tela, chamadas ao backend e cache AsyncStorage.
+- `App.tsx`: catálogo, detalhes, favoritos e formulários Paper.
+
+AsyncStorage é apenas um cache de leitura dos registros retornados pelo backend.
+Sem conexão, o app mostra o cache disponível, avisa a falha e bloqueia gravações.
+Não há fila de mudanças offline. Favoritos locais da versão antiga não são enviados
+automaticamente para o banco; cadastre-os novamente na versão fullstack.
+A coleção é compartilhada, sem contas/login, conforme o escopo local da atividade.
+
+## Testes e conferência
+
+```sh
+npm run typecheck
+npm test
+npx expo-doctor
+npx expo export --platform android
+```
+
+Para conferir o requisito: cadastre um favorito, confira a lista, edite o apelido,
+feche e reabra, confirme a edição e depois exclua. O backend possui testes de CRUD
+HTTP com MongoDB real, inclusive persistência após reiniciar o banco.
+Veja `VERIFICACOES.md` para as verificações desta versão e seus limites.
+
+## Repositórios da entrega
+
+1. Frontend: https://github.com/andrezal1ra/gatalogo
+2. Backend: https://github.com/andrezal1ra/gatalogo-backend
 
 ## Autor
 

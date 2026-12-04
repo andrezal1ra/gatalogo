@@ -1,27 +1,30 @@
-# Verificações — 03/12/2026
+# Verificações da versão fullstack — 03/12/2026
 
-- Instalação das dependências concluída; package-lock regenerado para Expo 58.1.0.
-- `npm run typecheck`: aprovado com TypeScript 6.0.x.
-- `npm test`: 5 testes aprovados.
-  - Salvar, carregar por nova instância e persistir remoção.
-  - Não guardar campos extras e eliminar duplicação por identificador.
-  - Detectar conteúdo inválido sem sobrescrever o armazenamento.
-  - Propagar falhas de leitura/gravação para tratamento pela interface.
-  - TheCatAPI: cabeçalho de autenticação, ordenação, URL de foto e erros 401/403/429/500.
-- `expo-doctor`: 20 de 20 verificações aprovadas após os ajustes de configuração.
-- Exportação Metro/Hermes Android: aprovada.
-- Exportação Metro/Hermes iOS: aprovada.
-- Chave de API nos arquivos entregues: somente variável vazia em `.env` e `.env.example`.
-- `src/api.ts` preservado integralmente em relação ao ZIP original.
+## Backend
+
+- Verificação de sintaxe: aprovada.
+- 13 testes aprovados, incluindo CRUD HTTP com Express, Mongoose e MongoDB real.
+- Cadastro, consulta individual, listagem, edição por PUT/PATCH e exclusão.
+- Validação de campos, IDs inválidos, duplicidade, registro inexistente e indisponibilidade do banco.
+- Persistência no disco confirmada após encerrar e reiniciar o MongoDB.
+- Consulta, edição e exclusão de favoritos sem TheCatAPI disponível.
+- Testes de autenticação e cache do serviço TheCatAPI sem divulgar chave.
+
+## Frontend
+
+- TypeScript: aprovado.
+- 3 testes de contrato HTTP, tratamento de erros e URLs de fotos: aprovados.
+- Expo Doctor: 20/20 verificações aprovadas.
+- Exportação Android e iOS: pacotes gerados com sucesso.
+- Prévia web testada com backend, MongoDB e TheCatAPI reais: catálogo carregado;
+  cadastro, listagem, edição, recarga e exclusão pela interface confirmados.
+- Registro de teste removido; recarga posterior confirmou a lista vazia.
 
 ## Limites
 
-Os testes de armazenamento e API usam simulações, sem sua chave real. A exportação
-verifica a geração dos pacotes JavaScript/Hermes; não produz APK/IPA nem substitui
-o teste visual e funcional em aparelho. Não foi executado um emulador, Expo Go ou
-uma sessão com sua chave. A persistência física do AsyncStorage, os gestos e a
-aparência final devem ser confirmados no celular pelo checklist do README.
-Os atalhos Windows foram revisados; não foram abertos interativamente para não
-iniciar o Bloco de Notas nem um servidor persistente no computador.
-
-Nenhum arquivo foi publicado no GitHub.
+As exportações não são APK/IPA e não substituem a conferência no Expo Go do celular.
+Não foi testado um aparelho físico nesta atualização. O banco é real; nos testes
+automatizados apenas o serviço externo TheCatAPI é simulado. A conferência pela
+interface usou também a TheCatAPI real, com a chave somente no backend local.
+A API é para execução local e avaliação, com coleção compartilhada e sem login.
+Não foi contratada nem configurada hospedagem pública.

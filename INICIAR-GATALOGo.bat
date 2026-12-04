@@ -15,9 +15,9 @@ if errorlevel 1 (
   exit /b 1
 )
 if not exist .env copy .env.example .env >nul
-node -e "const s=require('fs').readFileSync('.env','utf8');if(!/^EXPO_PUBLIC_CAT_API_KEY=.+/m.test(s))process.exit(1)"
+node -e "const s=require('fs').readFileSync('.env','utf8');if(!/^EXPO_PUBLIC_API_URL=https?:[^\r\n]+/m.test(s)||s.includes('SEU_IP'))process.exit(1)"
 if errorlevel 1 (
-  echo Configure sua chave com CONFIGURAR-CHAVE.bat antes de iniciar.
+  echo Configure o endereco da API com CONFIGURAR-BACKEND.bat antes de iniciar.
   pause
   exit /b 1
 )
